@@ -4,6 +4,8 @@ import com.billing.software.dto.CategoryDTO;
 import com.billing.software.entity.Category;
 import com.billing.software.service.CategoryService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,12 +15,15 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/billing")
 @RequiredArgsConstructor
+@Slf4j
 public class CategoryController {
 
     private final CategoryService categoryService;
 
     @PostMapping("/category/create")
     public ResponseEntity<CategoryDTO> create(@RequestBody CategoryDTO dto) {
+    	
+    	log.info("REQUEST to add CATEGORY");
         return ResponseEntity.ok(categoryService.createCategory(dto));
     }
 

@@ -4,6 +4,8 @@ package com.billing.software.controller;
 import com.billing.software.dto.ProductDTO;
 import com.billing.software.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,6 +16,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/billing")
 @RequiredArgsConstructor
+@Slf4j
 public class ProductController {
 
 
@@ -22,6 +25,8 @@ public class ProductController {
 
     @PostMapping("/create/product")
     public ResponseEntity<ProductDTO> create(@RequestBody ProductDTO product) {
+    	
+    	log.info("REQUEST to add Product");
         ProductDTO productDTO=productService.createProduct(product);
         return new ResponseEntity<>(productDTO, HttpStatus.CREATED);
     }

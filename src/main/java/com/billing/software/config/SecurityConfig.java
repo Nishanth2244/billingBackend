@@ -2,9 +2,11 @@ package com.billing.software.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
 
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -20,7 +22,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
-
+import org.springframework.http.HttpMethod;
 
 @Configuration
 public class SecurityConfig {
@@ -35,17 +37,21 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-                .csrf(csrf -> csrf.disable()) // ✅ POST/PUT allowed
+        		.cors(Customizer.withDefaults())
+                .csrf(csrf -> csrf.disable()) 
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", // ✅ Register/Login open
+                		.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/api/auth/**", 
                         		"/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                "/api/billing/**").permitAll()
-                        .anyRequest().authenticated()            // ✅ Everything else needs token
+                                "/api/billing/**")
+//                                "/api/**")
+                        .permitAll()
+                        .anyRequest().authenticated()            
                 )
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS) // ✅ No session, JWT only
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS) 
                 )
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -70,13 +76,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
 
         // ⭐ React Native uses device IP, not localhost
-        config.setAllowedOrigins(Arrays.asList(
-                "http://localhost:8081",  // Metro Bundler
-                "http://10.0.2.2:8081",   // Android Emulator
-                "http://127.0.0.1:8081",
-                "*"                       // Allow all (React Native safe)
-        ));
-
+        config.setAllowedOrigins(Arrays.asList( "*"));
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(Arrays.asList("*"));
 

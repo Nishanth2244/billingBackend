@@ -9,6 +9,8 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
+import org.hibernate.annotations.AnyDiscriminatorImplicitValues.Strategy;
+
 @Entity
 @Table(name = "products")
 @Getter
@@ -18,6 +20,7 @@ import java.math.BigDecimal;
 public class Product {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private String id;
 
     @Column(nullable = false)

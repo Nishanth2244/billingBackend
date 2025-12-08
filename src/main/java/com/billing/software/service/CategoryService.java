@@ -24,6 +24,7 @@ public class CategoryService {
         }
 
         Category category = modelMapper.map(dto, Category.class);
+        
 
         if (category.getActive() == null)
             category.setActive(true);

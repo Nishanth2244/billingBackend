@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 @RestController
 @RequestMapping("/api/user")
 public class UserController {
+	
 	@Autowired
 	private UserService userService;
 
