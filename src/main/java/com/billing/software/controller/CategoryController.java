@@ -11,24 +11,24 @@ import java.util.List;
 
 @CrossOrigin("*")
 @RestController
-@RequestMapping("/api/billing/category")
+@RequestMapping("/api/billing")
 @RequiredArgsConstructor
 public class CategoryController {
 
     private final CategoryService categoryService;
 
-    @PostMapping("/create")
+    @PostMapping("/category/create")
     public ResponseEntity<CategoryDTO> create(@RequestBody CategoryDTO dto) {
         return ResponseEntity.ok(categoryService.createCategory(dto));
     }
 
-    @GetMapping("/all")
+    @GetMapping("/category/all")
     public ResponseEntity<List<CategoryDTO>> all(
             @RequestParam(defaultValue = "false") boolean onlyActive) {
         return ResponseEntity.ok(categoryService.getAllCategories(onlyActive));
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/category/{id}")
     public ResponseEntity<CategoryDTO> update(
             @PathVariable Long id,
             @RequestBody CategoryDTO dto) {

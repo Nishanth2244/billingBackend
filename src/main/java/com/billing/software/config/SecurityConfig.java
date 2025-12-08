@@ -15,7 +15,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 import com.billing.software.service.CustomUserDetailsService;
 import com.billing.software.service.JwtAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 
 
 @Configuration
@@ -33,10 +37,11 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable()) // ✅ POST/PUT allowed
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/**", // ✅ Register/Login open
+                        .requestMatchers("/api/auth/**", // ✅ Register/Login open
                         		"/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html").permitAll() 
+                                "/swagger-ui.html",
+                                "/api/billing/**").permitAll()
                         .anyRequest().authenticated()            // ✅ Everything else needs token
                 )
                 .sessionManagement(session -> session
@@ -58,4 +63,33 @@ public class SecurityConfig {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration config = new CorsConfiguration();
+
+        // ⭐ React Native uses device IP, not localhost
+        config.setAllowedOrigins(Arrays.asList(
+                "http://localhost:8081",  // Metro Bundler
+                "http://10.0.2.2:8081",   // Android Emulator
+                "http://127.0.0.1:8081",
+                "*"                       // Allow all (React Native safe)
+        ));
+
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(Arrays.asList("*"));
+
+        config.setAllowCredentials(false);
+
+        config.addExposedHeader("Authorization");
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+
+        return source;
+    }
+
+
+
 }

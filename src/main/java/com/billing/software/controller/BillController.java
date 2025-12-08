@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestController
+@CrossOrigin("*")
 @RequestMapping("/api/billing")
 @Slf4j
 public class BillController {

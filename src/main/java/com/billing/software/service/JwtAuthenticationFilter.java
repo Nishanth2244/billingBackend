@@ -1,7 +1,10 @@
 package com.billing.software.service;
 
-import java.io.IOException;
-
+import com.billing.software.security.JwtService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -10,12 +13,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.billing.software.security.JwtService;
-
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -29,27 +27,41 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+                                    FilterChain filterChain)
+            throws ServletException, IOException {
+
+        String path = request.getRequestURI();
+
+        // ⭐ Allow OPTIONS requests (CORS preflight)
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+            response.setStatus(HttpServletResponse.SC_OK);
+            return;
+        }
+
+        // 🔓 PUBLIC ENDPOINTS
+        if (path.startsWith("/api/auth/login") ||
+                path.startsWith("/api/auth/register") ||
+                path.startsWith("/api/auth/forgot-password") ||
+                path.startsWith("/api/auth/reset-password"))
+        {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         String authHeader = request.getHeader("Authorization");
 
-        // ✅ Token Leka pothey next filter ki velipotham
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // ✅ Token extract
         String token = authHeader.substring(7);
         String username = jwtService.extractUsername(token);
 
-        // ✅ User still NOT authenticated in this request
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            // ✅ Load user from DB
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
-            // ✅ Validate token
             if (jwtService.isTokenValid(token, username)) {
 
                 UsernamePasswordAuthenticationToken authToken =
@@ -61,12 +73,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
-                // ✅ Manually Auth set chestunnam
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             }
         }
 
-        // ✅ Continue filter chain
         filterChain.doFilter(request, response);
     }
+
+    
+
 }

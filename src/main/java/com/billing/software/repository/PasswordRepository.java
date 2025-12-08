@@ -11,10 +11,8 @@ import com.billing.software.entity.PasswordResetOTP;
 
 @Repository
 public interface PasswordRepository extends JpaRepository<PasswordResetOTP,Long> {
-	
-    @Modifying
-    @Query("DELETE FROM PasswordResetOTP WHERE username = :username")
-    void deleteByUsername(String username);
 
-    Optional<PasswordResetOTP> findByUsername(String username);
+    Optional<PasswordResetOTP> findByEmail(String email);
+    void deleteByEmail(String email);
+
 }
