@@ -17,7 +17,7 @@ import java.math.BigDecimal;
 @Builder
 public class ProductDTO {
 
-//    private String id;
+    private Long id;
     private String name;
     private String barcode;
     private BigDecimal price;

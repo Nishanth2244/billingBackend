@@ -26,4 +26,6 @@ public class BillItemResponseDTO {
     private BigDecimal gstAmount;
 
     private BigDecimal lineTotal;
+    
+    private BigDecimal savedAmount;
 }

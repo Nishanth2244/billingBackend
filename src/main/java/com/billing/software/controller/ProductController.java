@@ -2,12 +2,14 @@ package com.billing.software.controller;
 
 
 import com.billing.software.dto.ProductDTO;
+import com.billing.software.entity.Product;
 import com.billing.software.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,7 +34,7 @@ public class ProductController {
     }
 
     @PutMapping("/product/{id}")
-    public ResponseEntity<ProductDTO> update(@PathVariable String id, @RequestBody ProductDTO productDTO) {
+    public ResponseEntity<ProductDTO> update(@PathVariable Long id, @RequestBody ProductDTO productDTO) {
         ProductDTO productDTO1=productService.updateProduct(id, productDTO);
         return new ResponseEntity<>(productDTO1, HttpStatus.OK);
 
@@ -51,31 +53,43 @@ public class ProductController {
 
     }
 
-    @PatchMapping("/{id}/activate")
-    public ResponseEntity<Void> activate(@PathVariable String id) {
-        productService.activate(id);
-        return ResponseEntity.noContent().build();
-    }
-    @PatchMapping("/{id}/deactivate")
-    public ResponseEntity<Void> deactivate(@PathVariable String id) {
-        productService.deactivate(id);
-        return ResponseEntity.noContent().build();
+//    @PatchMapping("/{id}/activate")
+//    public ResponseEntity<Void> activate(@PathVariable Long id) {
+//        productService.activate(id);
+//        
+//        log.info("Item activated");
+//        return ResponseEntity.ok().build();
+//    }
+//    @PatchMapping("/{id}/deactivate")
+//    public ResponseEntity<Void> deactivate(@PathVariable Long id) {
+//        productService.deactivate(id);
+//        
+//        log.info("Item Deactivetaed");
+//        return ResponseEntity.ok().build();
+//    }
+    
+    
+    @PutMapping("/status/{id}")
+//    @PreAuthorize("hasRole('ROLE_ADMIN')")
+    public Product statusUpdate(@RequestParam Boolean status, @PathVariable Long id) {
+    	
+    	log.info("REQUEST to status update of id: {}", id);
+    	return productService.setStatus(status, id);
     }
 
     @PostMapping("/{id}/stock/add/{qty}")
     public ResponseEntity<ProductDTO> addStock(
-            @PathVariable String id,
+            @PathVariable Long id,
             @PathVariable Integer qty) {
         return ResponseEntity.ok(productService.addStock(id, qty));
     }
+    
+    
     @PostMapping("/{id}/stock/reduce/{qty}")
     public ResponseEntity<ProductDTO> reduceStock(
-            @PathVariable String id,
+            @PathVariable Long id,
             @PathVariable Integer qty) {
         return ResponseEntity.ok(productService.reduceStock(id, qty));
     }
-
-
-
 
 }

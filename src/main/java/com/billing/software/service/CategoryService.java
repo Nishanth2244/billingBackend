@@ -8,7 +8,11 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -37,15 +41,17 @@ public class CategoryService {
     public List<CategoryDTO> getAllCategories(boolean onlyActive) {
         return categoryRepo.findAll().stream()
                 .filter(c -> !onlyActive || Boolean.TRUE.equals(c.getActive()))
-                .map(c -> modelMapper.map(c, CategoryDTO.class))
+                .map(this::toDto)
                 .toList();
     }
+
 
 
     public CategoryDTO updateCategory(Long id, CategoryDTO dto) {
 
         Category existing = categoryRepo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Category not found: " + id));
+
 
         if (dto.getName() != null)
             existing.setName(dto.getName());
@@ -62,4 +68,44 @@ public class CategoryService {
         Category updated = categoryRepo.save(existing);
         return modelMapper.map(updated, CategoryDTO.class);
     }
+    private CategoryDTO toDto(Category c) {
+        CategoryDTO dto = new CategoryDTO();
+        dto.setId(c.getId());
+        dto.setName(c.getName());
+        dto.setDefaultHsn(c.getDefaultHsn());
+        dto.setDefaultGst(c.getDefaultGst());
+        dto.setActive(c.getActive());
+        return dto;
+    }
+
+    public Map<String, Object> bulkInsert(List<CategoryDTO> dtoList) {
+
+        List<CategoryDTO> inserted = new ArrayList<>();
+        List<CategoryDTO> skipped = new ArrayList<>();
+
+        for (CategoryDTO dto : dtoList) {
+
+            if (categoryRepo.existsByNameIgnoreCase(dto.getName())) {
+                skipped.add(dto);  
+                continue;
+            }
+
+            // insert new category
+            Category category = modelMapper.map(dto, Category.class);
+            Category saved = categoryRepo.save(category);
+
+            inserted.add(modelMapper.map(saved, CategoryDTO.class));
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("insertedCount", inserted.size());
+        response.put("skippedCount", skipped.size());
+        response.put("inserted", inserted);
+        response.put("skipped", skipped);
+
+        return response;
+    }
+
+
 }
+ 

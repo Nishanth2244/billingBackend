@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Entity
-@Table(name = "invoice", schema = "billing")
+@Table(name = "invoice")
 public class BillingRequest {
 
     @Id

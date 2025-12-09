@@ -1,6 +1,5 @@
 package com.billing.software.service;
 
-
 import com.billing.software.dto.*;
 import com.billing.software.entity.Bill;
 import com.billing.software.entity.BillItem;
@@ -14,10 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +24,7 @@ public class BillingService {
     private final BillRepository billRepo;
     private final BillItemRepository billItemRepo;
 
-    public com.billing.software.dto.BillingResponseDTO createBill(BillingRequestDTO request) {
+    public BillingResponseDTO createBill(BillingRequestDTO request) {
 
         Map<String, Integer> mergedItems = new HashMap<>();
         for (BillingItemRequest item : request.getItems()) {
@@ -39,7 +35,6 @@ public class BillingService {
         BigDecimal totalDiscount = BigDecimal.ZERO;
         BigDecimal totalGst = BigDecimal.ZERO;
 
-        // Create Bill
         Bill bill = new Bill();
         bill.setBillNumber("BILL-" + System.currentTimeMillis());
         bill.setPaymentMethod(request.getPaymentMethod());
@@ -60,46 +55,39 @@ public class BillingService {
                 throw new RuntimeException("Not enough stock for product: " + product.getName());
 
             BigDecimal unitPrice = product.getPrice();
-
-            BigDecimal discountAmount = BigDecimal.ZERO;
+            BigDecimal discountPerUnit = BigDecimal.ZERO;
 
             if (product.getDiscountType() != null && product.getDiscountValue() != null) {
-
                 switch (product.getDiscountType()) {
-
                     case PERCENTAGE:
-                        discountAmount = unitPrice
+                        discountPerUnit = unitPrice
                                 .multiply(product.getDiscountValue())
                                 .divide(BigDecimal.valueOf(100));
                         break;
-
                     case FLAT:
-                        discountAmount = product.getDiscountValue();
+                        discountPerUnit = product.getDiscountValue();
                         break;
-
-                    case NONE:
                     default:
-                        discountAmount = BigDecimal.ZERO;
+                        discountPerUnit = BigDecimal.ZERO;
                 }
             }
 
-            BigDecimal priceAfterDiscount = unitPrice.subtract(discountAmount);
+            BigDecimal itemTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
+            BigDecimal discountTotal = discountPerUnit.multiply(BigDecimal.valueOf(quantity));
+            BigDecimal discountedTotal = itemTotal.subtract(discountTotal);
 
-            BigDecimal gstAmount = priceAfterDiscount
+            BigDecimal gstAmount = discountedTotal
                     .multiply(product.getGstPercent())
                     .divide(BigDecimal.valueOf(100));
 
-            BigDecimal lineTotal = (priceAfterDiscount.add(gstAmount))
-                    .multiply(BigDecimal.valueOf(quantity));
+            BigDecimal lineTotal = discountedTotal.add(gstAmount);
 
-            subtotal = subtotal.add(priceAfterDiscount.multiply(BigDecimal.valueOf(quantity)));
-            totalDiscount = totalDiscount.add(discountAmount.multiply(BigDecimal.valueOf(quantity)));
-            totalGst = totalGst.add(gstAmount.multiply(BigDecimal.valueOf(quantity)));
+            subtotal = subtotal.add(itemTotal);
+            totalDiscount = totalDiscount.add(discountTotal);
+            totalGst = totalGst.add(gstAmount);
 
             product.setStockQty(product.getStockQty() - quantity);
-            if (product.getStockQty() == 0) {
-                product.setActive(false);
-            }
+            if (product.getStockQty() == 0) product.setActive(false);
             productRepo.save(product);
 
             BillItem billItem = new BillItem();
@@ -107,11 +95,10 @@ public class BillingService {
             billItem.setProduct(product);
             billItem.setQuantity(quantity);
             billItem.setUnitPrice(unitPrice);
-            billItem.setDiscountAmount(discountAmount);
-            billItem.setPriceAfterDiscount(priceAfterDiscount);
+            billItem.setDiscountAmount(discountTotal);
+            billItem.setPriceAfterDiscount(discountedTotal);
             billItem.setGstAmount(gstAmount);
             billItem.setLineTotal(lineTotal);
-
             billItemRepo.save(billItem);
 
             responseItems.add(
@@ -120,18 +107,19 @@ public class BillingService {
                             .hsnCode(product.getHsnCode())
                             .quantity(quantity)
                             .unitPrice(unitPrice)
-                            .discountAmount(discountAmount)
-                            .priceAfterDiscount(priceAfterDiscount)
+                            .discountAmount(discountPerUnit)
+                            .priceAfterDiscount(discountedTotal)
                             .gstPercent(product.getGstPercent())
                             .gstAmount(gstAmount)
                             .lineTotal(lineTotal)
+                            .savedAmount(discountTotal)
                             .build()
             );
         }
 
-        BigDecimal grandTotal = subtotal.add(totalGst);
+        BigDecimal grandTotal = subtotal.subtract(totalDiscount).add(totalGst);
 
-        return com.billing.software.dto.BillingResponseDTO.builder()
+        return BillingResponseDTO.builder()
                 .billNumber(bill.getBillNumber())
                 .billTime(LocalDateTime.now())
                 .paymentMethod(request.getPaymentMethod())
@@ -143,7 +131,48 @@ public class BillingService {
                 .build();
     }
 
+    public BillItemResponseDTO scanSingleItem(String barcode) {
 
-//    public BillingResponseDTO getByBillNumber(String billNumber) {
-//    }
+        Product product = productRepo.findByBarcode(barcode)
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        BigDecimal unitPrice = product.getPrice();
+        BigDecimal discountPerUnit = BigDecimal.ZERO;
+
+        if (product.getDiscountType() != null && product.getDiscountValue() != null) {
+            switch (product.getDiscountType()) {
+                case PERCENTAGE:
+                    discountPerUnit = unitPrice
+                            .multiply(product.getDiscountValue())
+                            .divide(BigDecimal.valueOf(100));
+                    break;
+                case FLAT:
+                    discountPerUnit = product.getDiscountValue();
+                    break;
+                default:
+                    discountPerUnit = BigDecimal.ZERO;
+            }
+        }
+
+        BigDecimal netPrice = unitPrice.subtract(discountPerUnit);
+        BigDecimal gstAmount = netPrice
+                .multiply(product.getGstPercent())
+                .divide(BigDecimal.valueOf(100));
+
+        BigDecimal lineTotal = netPrice.add(gstAmount);
+
+        return BillItemResponseDTO.builder()
+                .itemName(product.getName())
+                .hsnCode(product.getHsnCode())
+                .quantity(1)
+                .unitPrice(unitPrice)
+                .discountAmount(discountPerUnit)
+                .priceAfterDiscount(netPrice)
+                .gstPercent(product.getGstPercent())
+                .gstAmount(gstAmount)
+                .lineTotal(lineTotal)
+                .savedAmount(discountPerUnit)
+                .build();
+    }
 }
+ 

@@ -1,155 +1,290 @@
 package com.billing.software.service;
-
+ 
 import com.billing.software.dto.ProductDTO;
+
 import com.billing.software.entity.DiscountType;
+
 import com.billing.software.entity.Product;
+
 import com.billing.software.repository.CategoryRepository;
+
 import com.billing.software.repository.ProductRepository;
+
 import lombok.RequiredArgsConstructor;
-import org.modelmapper.ModelMapper;
+
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
+
 import org.springframework.transaction.annotation.Transactional;
-
+ 
 import java.math.BigDecimal;
+
 import java.util.List;
+
 import java.util.stream.Collectors;
-
+ 
 @Service
+
 @Transactional
+
 @RequiredArgsConstructor
+
+@Slf4j
+
 public class ProductService {
-
+ 
     private final ProductRepository productRepository;
-    private final ModelMapper modelMapper;
+
     private final CategoryRepository categoryRepository;
+ 
+    private ProductDTO toDTO(Product p) {
 
+        ProductDTO dto = new ProductDTO();
+ 
+        dto.setId(p.getId());
 
+        dto.setName(p.getName());
+
+        dto.setBarcode(p.getBarcode());
+
+        dto.setPrice(p.getPrice());
+
+        dto.setDiscountType(p.getDiscountType());
+
+        dto.setDiscountValue(p.getDiscountValue());
+
+        dto.setActive(p.getActive());
+
+        dto.setStockQty(p.getStockQty());
+
+        dto.setGstPercent(p.getGstPercent());
+
+        dto.setHsnCode(p.getHsnCode());
+ 
+        if (p.getCategory() != null) {
+
+            dto.setCategoryId(p.getCategory().getId());
+
+        }
+ 
+        return dto;
+
+    }
+ 
     public ProductDTO createProduct(ProductDTO dto) {
-
-        if (productRepository.existsById(dto.getId()))
-            throw new RuntimeException("Product ID already exists: " + dto.getId());
-
+ 
         if (productRepository.existsByBarcode(dto.getBarcode()))
+
             throw new RuntimeException("Barcode already used: " + dto.getBarcode());
+ 
+        Product p = new Product();
 
-        Product product = modelMapper.map(dto, Product.class);
+        p.setName(dto.getName());
 
+        p.setBarcode(dto.getBarcode());
+
+        p.setPrice(dto.getPrice());
+
+        p.setDiscountType(dto.getDiscountType() != null ? dto.getDiscountType() : DiscountType.NONE);
+
+        p.setDiscountValue(dto.getDiscountValue() != null ? dto.getDiscountValue() : BigDecimal.ZERO);
+
+        p.setActive(dto.getActive() != null ? dto.getActive() : true);
+
+        p.setStockQty(dto.getStockQty() != null ? dto.getStockQty() : 0);
+ 
         if (dto.getCategoryId() != null) {
-            var category = categoryRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new RuntimeException("Category not found: " + dto.getCategoryId()));
 
-            product.setCategory(category);
+            var cat = categoryRepository.findById(dto.getCategoryId())
 
-            product.setHsnCode(category.getDefaultHsn());
-            product.setGstPercent(category.getDefaultGst());
+                    .orElseThrow(() -> new RuntimeException("Category not found"));
+ 
+            p.setCategory(cat);
+
+            p.setHsnCode(cat.getDefaultHsn());
+
+            p.setGstPercent(cat.getDefaultGst());
+
+        }
+ 
+        Product saved = productRepository.save(p);
+
+        return toDTO(saved);
+
+    }
+ 
+    public ProductDTO updateProduct(Long id, ProductDTO dto) {
+ 
+        Product p = productRepository.findById(id)
+
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+ 
+        if (dto.getName() != null) p.setName(dto.getName());
+
+        if (dto.getBarcode() != null) p.setBarcode(dto.getBarcode());
+
+        if (dto.getPrice() != null) p.setPrice(dto.getPrice());
+
+        if (dto.getActive() != null) p.setActive(dto.getActive());
+
+        if (dto.getStockQty() != null) p.setStockQty(dto.getStockQty());
+ 
+        
+        
+        
+
+        if (dto.getDiscountType() != null) {
+ 
+            DiscountType oldType = p.getDiscountType();
+
+            DiscountType newType = dto.getDiscountType();
+ 
+            p.setDiscountType(newType);
+ 
+            if (newType == DiscountType.NONE) {
+
+                p.setDiscountValue(BigDecimal.ZERO);
+
+            } else {
+
+                if (dto.getDiscountValue() != null) {
+
+                    p.setDiscountValue(dto.getDiscountValue());
+
+                } else if (oldType != newType) {
+
+                    p.setDiscountValue(BigDecimal.ZERO);
+
+                }
+
+            }
+
+        }
+ 
+        if (dto.getDiscountValue() != null && dto.getDiscountType() == null) {
+
+            if (p.getDiscountType() == DiscountType.PERCENTAGE ||
+
+                p.getDiscountType() == DiscountType.FLAT) {
+ 
+                p.setDiscountValue(dto.getDiscountValue());
+
+            }
+
         }
 
-        if (product.getDiscountType() == null)
-            product.setDiscountType(DiscountType.NONE);
-
-        if (product.getDiscountValue() == null)
-            product.setDiscountValue(BigDecimal.ZERO);
-
-        if (product.getActive() == null)
-            product.setActive(true);
-
-        if (product.getStockQty() == null)
-            product.setStockQty(0);
-
-        Product saved = productRepository.save(product);
-        return modelMapper.map(saved, ProductDTO.class);
-    }
-
-
-    public ProductDTO updateProduct(String id, ProductDTO dto) {
-
-        Product existing = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
-
-        if (dto.getName() != null) existing.setName(dto.getName());
-        if (dto.getBarcode() != null) existing.setBarcode(dto.getBarcode());
-        if (dto.getPrice() != null) existing.setPrice(dto.getPrice());
-
+ 
         if (dto.getCategoryId() != null) {
-            var category = categoryRepository.findById(dto.getCategoryId())
-                    .orElseThrow(() -> new RuntimeException("Category not found: " + dto.getCategoryId()));
-            existing.setCategory(category);
 
-            existing.setHsnCode(category.getDefaultHsn());
-            existing.setGstPercent(category.getDefaultGst());
+            var cat = categoryRepository.findById(dto.getCategoryId())
+
+                    .orElseThrow(() -> new RuntimeException("Category not found"));
+ 
+            p.setCategory(cat);
+
+            p.setHsnCode(cat.getDefaultHsn());
+
+            p.setGstPercent(cat.getDefaultGst());
+
         }
+ 
+        return toDTO(p);
 
-        if (dto.getDiscountType() != null) existing.setDiscountType(dto.getDiscountType());
-        if (dto.getDiscountValue() != null) existing.setDiscountValue(dto.getDiscountValue());
-
-        if (dto.getStockQty() != null) existing.setStockQty(dto.getStockQty());
-        if (dto.getActive() != null) existing.setActive(dto.getActive());
-
-        Product saved = productRepository.save(existing);
-        return modelMapper.map(saved, ProductDTO.class);
     }
+ 
+    public ProductDTO addStock(Long id, Integer qty) {
+ 
+        Product p = productRepository.findById(id)
 
-    public ProductDTO getByBarcode(String barcode) {
-        Product product = productRepository.findByBarcode(barcode)
-                .orElseThrow(() -> new RuntimeException("Product not found with barcode: " + barcode));
-        return modelMapper.map(product, ProductDTO.class);
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+ 
+        p.setStockQty(p.getStockQty() + qty);
+ 
+        if (p.getStockQty() > 0)
+
+            p.setActive(true);
+ 
+        return toDTO(p);
+
     }
+ 
+    public ProductDTO reduceStock(Long id, Integer qty) {
+ 
+        Product p = productRepository.findById(id)
 
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+ 
+        if (p.getStockQty() < qty)
 
-    public void activate(String id) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
+            throw new RuntimeException("Insufficient stock");
+ 
+        p.setStockQty(p.getStockQty() - qty);
+ 
+        if (p.getStockQty() == 0)
 
-        if (Boolean.TRUE.equals(product.getActive()))
-            throw new RuntimeException("Product is already active");
+            p.setActive(false);
+ 
+        return toDTO(p);
 
-        product.setActive(true);
-        productRepository.save(product);
     }
+ 
+    public void activate(Long id) {
 
-    public void deactivate(String id) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
+        Product p = productRepository.findById(id)
 
-        if (Boolean.FALSE.equals(product.getActive()))
-            throw new RuntimeException("Product is already inactive");
+                .orElseThrow(() -> new RuntimeException("Product not found"));
 
-        product.setActive(false);
-        productRepository.save(product);
+        p.setActive(true);
+
     }
+ 
+    public void deactivate(Long id) {
 
+        Product p = productRepository.findById(id)
 
-    public ProductDTO addStock(String id, Integer qty) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
+                .orElseThrow(() -> new RuntimeException("Product not found"));
 
-        product.setStockQty(product.getStockQty() + qty);
-        if (product.getStockQty() > 0) {
-            product.setActive(true);
-        }
+        p.setActive(false);
 
-        return modelMapper.map(productRepository.save(product), ProductDTO.class);
     }
-
-    public ProductDTO reduceStock(String id, Integer qty) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
-
-        if (product.getStockQty() < qty)
-            throw new RuntimeException("Insufficient stock!");
-        product.setStockQty(product.getStockQty() - qty);
-        if (product.getStockQty() == 0) {
-            product.setActive(true);
-        }
-
-        return modelMapper.map(productRepository.save(product), ProductDTO.class);
-    }
-
-
+ 
     public List<ProductDTO> getAllProducts(boolean onlyActive) {
+
         return productRepository.findAll().stream()
+
                 .filter(p -> !onlyActive || Boolean.TRUE.equals(p.getActive()))
-                .map(p -> modelMapper.map(p, ProductDTO.class))
+
+                .map(this::toDTO)
+
                 .collect(Collectors.toList());
+
     }
+ 
+    public ProductDTO getByBarcode(String barcode) {
+
+        Product p = productRepository.findByBarcode(barcode)
+
+                .orElseThrow(() -> new RuntimeException("Product not found with barcode: " + barcode));
+
+        return toDTO(p);
+
+    }
+ 
+    public Product setStatus(Boolean status, Long id) {
+ 
+        Product product = productRepository.findById(id)
+
+                .orElseThrow(() -> new RuntimeException("Product not found with Id "+ id));
+ 
+        product.setActive(status);
+
+        log.info("{} product status set to {} succesfully", product.getName(), status);
+
+        return productRepository.save(product);
+
+    }
+
 }
+
+ 

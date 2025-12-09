@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,10 +21,11 @@ public class CategoryController {
 
     private final CategoryService categoryService;
 
+    @PreAuthorize("hasRole('ROLE_ADMIN')")
     @PostMapping("/category/create")
     public ResponseEntity<CategoryDTO> create(@RequestBody CategoryDTO dto) {
-    	
-    	log.info("REQUEST to add CATEGORY");
+        
+        log.info("REQUEST to add CATEGORY");
         return ResponseEntity.ok(categoryService.createCategory(dto));
     }
 
@@ -39,5 +41,8 @@ public class CategoryController {
             @RequestBody CategoryDTO dto) {
         return ResponseEntity.ok(categoryService.updateCategory(id, dto));
     }
+    @PostMapping("/category/bulk-insert")
+    public ResponseEntity<?> bulkInsertCategories(@RequestBody List<CategoryDTO> categories) {
+        return ResponseEntity.ok(categoryService.bulkInsert(categories));
+    }
 }
-

@@ -37,6 +37,7 @@ public class DataLoader implements CommandLineRunner {
             adminUser.setEmail("admin@billing.com");
             adminUser.setPhone("9999999999");
             adminUser.setPassword(passwordEncoder.encode("admin123"));
+            adminUser.setIsActive(true);
             
             // Setting the Role from Enum
             adminUser.setRoles(Set.of(Role.ROLE_ADMIN)); 

@@ -29,6 +29,7 @@ public class User {
     @Column(name = "role")
     @Enumerated(EnumType.STRING)
     private Set<Role> roles = new HashSet<>();
-
+    
+    private Boolean isActive;
 
 }

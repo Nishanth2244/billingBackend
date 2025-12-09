@@ -107,6 +107,7 @@ public class AuthService {
 	}
 
 
+
 	// RESET PASSWORD USING OTP
 	@Transactional
 	public String resetPassword(ResetPasswordWithOtpRequest request) {
@@ -137,4 +138,24 @@ public class AuthService {
 
 		return "Password reset successfully";
 	}
+	
+	public void sendCredentials(String email, String username, String password) {
+
+	    SimpleMailMessage msg = new SimpleMailMessage();
+	    msg.setTo(email);
+	    msg.setSubject("Your Login Credentials");
+
+	    String body = "Hello " + username + ",\n\n"
+	            + "Your login credentials are:\n"
+	            + "Email: " + email + "\n"
+	            + "Password: " + password + "\n\n"
+	            + "Please keep your credentials safe.\n"
+	            + "Thank you!";
+
+	    msg.setText(body);
+
+	    mailSender.send(msg);
+	}
+
+
 }

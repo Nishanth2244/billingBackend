@@ -67,11 +67,16 @@ public class AuthController {
         user.setEmail(registerRequest.getEmail());
         user.setPassword(passwordEncoder.encode(registerRequest.getPassword()));
         user.setPhone(registerRequest.getPhone());
-        
+        user.setIsActive(true);
         user.getRoles().add(Role.ROLE_CASHIER);
-
+        
+        log.info("Raw password for sending to mail {} ", registerRequest.getPassword());
         userRepository.save(user);
-
+        
+        log.info("Sending credentials to USER's email");
+        authService.sendCredentials(registerRequest.getEmail(), registerRequest.getName(), registerRequest.getPassword());
+        
+        log.info("New User Registered Succesfully {} ", registerRequest.getName());
         return ResponseEntity.ok("User Registered Successfully");
     }
 
